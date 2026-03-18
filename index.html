@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Accurate Essay Analyzer</title>
+
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    background: #f4f6f9;
+    text-align: center;
+    padding: 30px;
+  }
+
+  textarea {
+    width: 85%;
+    height: 250px;
+    padding: 12px;
+    font-size: 16px;
+    border-radius: 10px;
+    border: 1px solid #ccc;
+  }
+
+  .box {
+    margin-top: 20px;
+    background: white;
+    padding: 20px;
+    border-radius: 10px;
+    display: inline-block;
+    min-width: 320px;
+  }
+
+  .count {
+    font-size: 18px;
+    margin: 10px 0;
+  }
+</style>
+</head>
+
+<body>
+
+<h1>📊 Accurate Essay Analyzer</h1>
+
+<textarea id="text" placeholder="Paste your text here..."></textarea>
+
+<div class="box">
+  <div class="count">Words: <span id="words">0</span></div>
+  <div class="count">Sentences: <span id="sentences">0</span></div>
+  <div class="count">Characters (with spaces): <span id="chars">0</span></div>
+  <div class="count">Characters (without spaces): <span id="noSpaces">0</span></div>
+</div>
+
+<script>
+const textArea = document.getElementById("text");
+
+textArea.addEventListener("input", calculate);
+
+function calculate() {
+  let text = textArea.value;
+
+  // --- CHARACTER COUNT (accurate via Unicode-safe spread) ---
+  let charsWithSpaces = [...text].length;
+  let charsWithoutSpaces = [...text.replace(/\s/g, "")].length;
+
+  // --- WORD COUNT ---
+  // Uses Unicode-aware split on whitespace after stripping leading/trailing space.
+  // Filters out tokens that are purely punctuation (e.g. "---", "...", "--").
+  let wordCount = 0;
+  if (text.trim().length > 0) {
+    const tokens = text.trim().split(/\s+/);
+    wordCount = tokens.filter(token => /\p{L}/u.test(token)).length;
+    // \p{L} matches any Unicode letter, so "café", "naïve", "résumé" count correctly.
+    // Pure-punctuation tokens like "—", "...", "-" are excluded.
+  }
+
+  // --- SENTENCE COUNT ---
+  // Steps:
+  // 1. Collapse ellipses (...) so they don't inflate the count.
+  // 2. Protect common abbreviations (Mr. Dr. U.S. etc.) by temporarily replacing their dots.
+  // 3. Split on sentence-ending punctuation (. ! ?) followed by whitespace or end-of-string.
+  // 4. Count non-empty segments.
+  let sentenceCount = 0;
+  if (text.trim().length > 0) {
+    let s = text;
+
+    // Collapse ellipses to a single placeholder
+    s = s.replace(/\.{2,}/g, "…");
+
+    // Protect abbreviations: single uppercase letter followed by dot (e.g. U.S.A.)
+    s = s.replace(/\b([A-Z])\./g, "$1·");
+
+    // Protect common titles/abbreviations
+    const abbrevs = ["Mr","Mrs","Ms","Dr","Prof","Sr","Jr","vs","etc","Jan","Feb","Mar","Apr","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+    abbrevs.forEach(abbr => {
+      const re = new RegExp("\\b(" + abbr + ")\\.", "gi");
+      s = s.replace(re, "$1·");
+    });
+
+    // Split on . ! ? followed by whitespace or end-of-string
+    // Also treat a newline after a sentence-ending char as a boundary
+    const segments = s.split(/(?<=[.!?…])\s+|(?<=[.!?…])$/);
+
+    sentenceCount = segments.filter(seg => seg.trim().length > 0).length;
+  }
+
+  // --- UPDATE UI ---
+  document.getElementById("words").innerText = wordCount;
+  document.getElementById("sentences").innerText = sentenceCount;
+  document.getElementById("chars").innerText = charsWithSpaces;
+  document.getElementById("noSpaces").innerText = charsWithoutSpaces;
+}
+</script>
+
+</body>
+</html>
